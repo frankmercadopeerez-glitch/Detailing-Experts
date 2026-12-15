@@ -108,3 +108,17 @@ html:has(dialog[open]){overflow:hidden}
  .sidebar nav a{min-height:40px;padding:9px}.sidebar .sidebar-bottom{gap:6px}
  .sidebar>.portal-brand{padding-bottom:10px}
 }
+.login-box>button[data-action=login][aria-busy=true]{opacity:1;color:#bcefff;border:1px solid #2183a4;background:#06202b}
+@media(max-width:760px){
+ .notice-list article{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px 12px;padding:18px 14px}
+ .notice-list article>div{grid-column:2}.notice-list article>button,.notice-list article>span.small{grid-column:2;margin:0;justify-self:start}
+ .notice-list h3{font-size:19px}.notice-list p{font-size:14px;line-height:1.55}
+ .notice-list article>button{padding:8px 12px;font-size:12px}
+ .client-shell .page-heading:not(.welcome) .eyebrow,.client-shell .page-heading:not(.welcome) p{display:none}
+ .client-shell .page-heading:not(.welcome){margin-bottom:12px;align-items:center}
+ .client-shell .page-heading h1{margin:0}
+ .client-shell .section-title{gap:10px}.client-shell .section-title p{margin-bottom:0}
+}
+@media(max-width:360px){
+ .access-header .portal-brand small{font-size:8px}.access-header .portal-brand{gap:6px}
+}

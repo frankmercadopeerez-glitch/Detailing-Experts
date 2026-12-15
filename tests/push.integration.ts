@@ -5,7 +5,7 @@ import webpush from 'web-push';
 import {Firestore} from '@google-cloud/firestore';
 import {managePush,deliverNotice,pushInfo} from '../server/push';
 import {createReminders} from '../api/reminders';
-import {mutate,list} from '../server/service';
+import {dashboard,mutate,list} from '../server/service';
 import {todayBogota} from '../server/domain';
 
 test('Registro, vinculación, avisos privados, recordatorios y baja del dispositivo',async()=>{
@@ -33,7 +33,10 @@ test('Registro, vinculación, avisos privados, recordatorios y baja del disposit
   const result=await mutate(db,admin,'link-customer',{contactId:contact.customerId,accountId:client.uid,confirmed:true});
   assert.ok('noticeId' in result&&result.noticeId);
   const key=result.noticeId;
-  assert.equal((await list(db,client,'vehicles')).items[0].plate,'DEMO12');
+  const summary=await dashboard(db,client);
+  assert.equal(summary.vehicles.items[0].plate,'DEMO12');
+  assert.ok(!('users' in summary)&&!('audit' in summary));
+  assert.equal((await dashboard(db,{...client,uid:'other'})).vehicles.items.length,0);
   await Promise.all([deliverNotice(db,key,send),deliverNotice(db,key,send)]);
   assert.deepEqual(sent,[null,key]);
   const tomorrow=new Date(Date.now()+86400000);

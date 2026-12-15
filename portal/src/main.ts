@@ -25,13 +25,33 @@ const vehicle=(id:string)=>data.vehicles.find(v=>v.id===id);
 const carName=(id:string)=>{const v=vehicle(id);return v?`${v.brand} ${v.model} · ${v.plate}`:'Vehículo registrado';};
 const clientName=(id:string)=>data.users.find(u=>u.id===id)?.name||'Cliente';
 function view(){const value=location.hash.slice(1).split('?')[0];page=['resumen','vehiculos','trabajos','mantenimientos','pagos','avisos','ajustes','clientes','solicitudes','actividad'].includes(value)?value:'resumen';if(!me?.admin&&['clientes','solicitudes','actividad'].includes(page))page='resumen';query='';vehicleFilter=new URLSearchParams(location.hash.split('?')[1]||'').get('vehiculo')||'';render();window.scrollTo({top:0,behavior:'instant'});}
-window.addEventListener('hashchange',()=>{if(me)view();});
+function guideFromLink(){
+ if(location.hash!=='#instalar')return;
+ history.replaceState(null,'',location.pathname+location.search);
+ showGuide(!demo&&me?me.push:undefined,demo);
+}
+window.addEventListener('hashchange',()=>{if(location.hash==='#instalar')guideFromLink();else if(me)view();});
 
 
 window.addEventListener('offline',()=>toast('Sin conexión. Los cambios necesitan internet.'));
 const btn=(action:string,text:string,kind='secondary',attrs='')=>`<button type="button" class="${kind}" data-action="${action}" ${attrs}>${text}</button>`;
 function loginView(){root.innerHTML=`${accessHeader}<main class="login"><div class="login-visual">${brandLink}<div><span class="eyebrow">EL CUIDADO CONTINÚA</span><h1>Tu vehículo.<br>Siempre al día.</h1><p>El próximo mantenimiento, cada detalle del trabajo y la tranquilidad de tenerlo todo a mano.</p></div><div class="login-bottom"><span>01 / HISTORIAL</span><span>02 / REVISIONES</span><span>03 / CUIDADO</span></div></div><section class="login-panel"><a href="/" class="back">← Volver al sitio web</a><div class="login-box"><span class="eyebrow">PORTAL DE CLIENTES</span><h2>Bienvenido a tu espacio.</h2><p>Ingresa o regístrate para consultar fotos, servicios y próximas citas.</p><label class="consent"><input type="checkbox" id="consent"> <span>He leído el <a href="/portal/privacidad.html" target="_blank" rel="noopener">aviso de privacidad del portal</a> y autorizo el tratamiento de mis datos para gestionar mis servicios.</span></label>${btn('login',googleLogo+' Continuar con Google','primary wide',!ready||!serverStatus.configured?'disabled':'')}<div class="fine access-tools"><a href="/portal/?demo=1">${carIcon} Ver carro de ejemplo</a>${btn('install',guideIcon+' Instalar app y avisos','guide-shortcut')}</div>${!ready||!serverStatus.configured?'<div class="notice">Estamos preparando el portal. El acceso estará disponible cuando finalice la configuración.</div>':''}${import.meta.env.DEV?`<div class="demo-entry"><p>Vista previa local · datos de ejemplo</p>${btn('demo-client','Explorar como cliente')}${btn('demo-admin','Explorar administración')}</div>`:''}</div><footer><a href="/portal/privacidad.html" target="_blank" rel="noopener">Privacidad</a> · Detailing Experts</footer></section></main>`;bind();mountAccess(root.querySelector<HTMLElement>('.login-box')!,ready&&!!serverStatus.configured);}
-async function load(){if(demo)return;const owner=me?.uid;const collections=['vehicles','jobs','invoices','requests','notifications','privacyRequests',...(me?.admin?['users','audit']:[])];const next:Record<string,Row[]>={};for(const c of collections){next[c]=[];let cursor='';do{const result=await api('list',undefined,{collection:c,...(cursor?{cursor}:{})});next[c].push(...result.items);cursor=result.nextCursor||'';if(c==='audit')break;}while(cursor);cursors[c]=c==='audit'?cursor:null;}if(owner===me?.uid)data={...data,...next};}
+async function load(){
+ if(demo||!me)return;
+ const owner=me.uid;
+ const pages:Record<string,{items:Row[];nextCursor:string|null}>=await api('dashboard');
+ const next:Record<string,Row[]>={},pending:Record<string,string|null>={};
+ for(const [collection,first] of Object.entries(pages)){
+  next[collection]=first.items;
+  let cursor=first.nextCursor;
+  while(collection!=='audit'&&cursor&&me?.uid===owner){
+   const page=await api('list',undefined,{collection,cursor});
+   next[collection].push(...page.items);cursor=page.nextCursor;
+  }
+  pending[collection]=cursor;
+ }
+ if(me?.uid===owner){data={users:[],audit:[],...next};cursors=pending;}
+}
 
 const empty=(title:string,text:string)=>`<div class="empty"><span class="empty-icon">◇</span><h3>${title}</h3><p>${text}</p></div>`;
 function jobCard(j:Row){return `<button class="job-card" data-action="job-detail" data-id="${esc(j.id)}"><div class="row">${pill(stateLabel(j))}<span class="small">${date(j.deadline)}</span></div><h3>${esc(j.service)}</h3><p>${esc(carName(j.vehicleId))}</p><div class="job-foot"><span>${me?.admin?esc(clientName(j.ownerId)):'Ver trabajo y fotografías'}</span><span>↗</span></div></button>`;}
@@ -129,12 +149,15 @@ async function act(action:string,el:HTMLElement){const key=el.dataset.id||'';
  if(action==='export-data')await exportAccount();
  if(action==='photo-preview'){const p=currentPhotos.find(p=>p.id===key)!;modal('Fotografía del trabajo',`<img class="photo-full" src="${esc(p.url)}" alt="${esc(p.caption||'Foto del vehículo')}"><p>${esc(p.caption)}</p>${btn('job-detail','← Volver al trabajo','secondary',`data-id="${esc(el.dataset.job)}"`)}`);}
  if(action==='login'){
-  const button=el as HTMLButtonElement;button.disabled=true;
+  const button=el as HTMLButtonElement;
+  const restore=()=>{button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=googleLogo+' Continuar con Google';};
+  button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML=googleLogo+' Elige tu cuenta en Google…';
+  const retry=window.setTimeout(restore,4500);
   try{await login();}catch(e){
    const code=(e as {code?:string}).code;
    if(code==='auth/popup-blocked')toast('Permite las ventanas emergentes de este sitio para entrar con Google.');
    else if(code!=='auth/popup-closed-by-user'&&code!=='auth/cancelled-popup-request')toast('No se pudo ingresar con Google. Abre el portal en Safari o Chrome e inténtalo de nuevo.');
-  }finally{button.disabled=false;}
+  }finally{window.clearTimeout(retry);restore();}
  }
  if(action==='demo-client'||action==='demo-admin'||action==='switch-demo'){if(!import.meta.env.DEV||sample)return;await enterDemo(action==='demo-admin'||action==='switch-demo'&&!me?.admin);}
  if(action==='logout'){if(sample){location.replace('/portal/');return;}if(!demo)await logout();demo=false;me=null;data={vehicles:[],jobs:[],invoices:[],requests:[],notifications:[],users:[],audit:[],privacyRequests:[]};cursors={};loginView();}
@@ -200,7 +223,7 @@ async function submitForm(form:HTMLFormElement){const fields=Object.fromEntries(
  if(form.id==='privacy-form')await save('privacy-request',{type:form.dataset.type});
  if(form.id==='photo-form'){if(demo){toast('Demostración: no se han subido archivos.');return;}const files=Array.from(form.querySelector<HTMLInputElement>('[name=photos]')!.files||[]);if(files.length>5)throw new Error('Selecciona un máximo de 5 fotos por carga.');let done=0;for(const file of files){const compressed=await compressPhoto(file);form.querySelector('#upload-progress')!.textContent=`Subiendo ${done+1}/${files.length}: ${Math.round(compressed.bytes/1024)} KB (original ${Math.round(compressed.original/1024)} KB)`;try{await api('upload',{jobId:key,stage:fields.stage,caption:fields.caption,base64:compressed.base64},{},'/api/photo');}catch(error){form.querySelector<HTMLInputElement>('[name=photos]')!.value='';throw new Error(`${done} fotos guardadas. La siguiente carga no se confirmó. Cierra esta ventana y revisa las fotos antes de repetirla. ${error instanceof Error?error.message:''}`);}done++;const remaining=new DataTransfer();files.slice(done).forEach(file=>remaining.items.add(file));form.querySelector<HTMLInputElement>('[name=photos]')!.files=remaining.files;}toast(`${done} fotos comprimidas y guardadas.`);await jobDetail(key!);}
 }
-async function openAccount(user:any){if(!user){me=null;data={vehicles:[],jobs:[],invoices:[],requests:[],notifications:[],users:[],audit:[],privacyRequests:[]};cursors={};loginView();return;}if(!user.emailVerified&&!user.phoneNumber){registrationView(root,false,()=>openAccount(user));return;}try{const info=await api('me');if(!info.admin&&!info.profile?.registrationPlate){registrationView(root,true,()=>openAccount(user),user.displayName||'');return;}me={...info,name:info.profile?.name||info.name};demo=false;await load();view();}catch(e){me=null;loginView();toast(e instanceof Error?e.message:'No se pudo abrir tu cuenta.');}}
+async function openAccount(user:any){if(!user){me=null;data={vehicles:[],jobs:[],invoices:[],requests:[],notifications:[],users:[],audit:[],privacyRequests:[]};cursors={};loginView();return;}if(!user.emailVerified&&!user.phoneNumber){registrationView(root,false,()=>openAccount(user));return;}root.innerHTML=accessHeader+'<p class="loading" role="status">Abriendo tu portal…</p>';try{const info=await api('me');if(!info.admin&&!info.profile?.registrationPlate){registrationView(root,true,()=>openAccount(user),user.displayName||'');return;}me={...info,name:info.profile?.name||info.name};demo=false;await load();view();}catch(e){me=null;loginView();toast(e instanceof Error?e.message:'No se pudo abrir tu cuenta.');}}
 async function enterDemo(admin=false){
  demo=true;
  const {demoData}=await import('./demo');
@@ -217,9 +240,9 @@ async function start(){
    }
   });
  }
- if(sample){await enterDemo();return;}
+ if(sample){await enterDemo();guideFromLink();return;}
  try{serverStatus=await api('status');}catch{serverStatus={};}
- setup(user=>{void openAccount(user);});
+ setup(user=>{void openAccount(user).then(guideFromLink);});
 }
 void start();
 

@@ -22,6 +22,13 @@ export async function list(db:Firestore,actor:Actor,collection:string,cursor?:st
  if(cursor){const ref=await db.collection(collection).doc(id.parse(cursor)).get();if(!ref.exists)throw new HttpError(400,'Página inválida.');if(!actor.admin||collection==='notifications')assertOwner({...actor,admin:false},ref.data()?.ownerId);q=q.startAfter(ref);}
  const page=await q.limit(51).get();const docs=page.docs.slice(0,50);return {items:docs.map(d=>{const {deliveredTo,leaseUntil,...fields}=d.data();return {id:d.id,...fields};}),nextCursor:page.docs.length>50?docs.at(-1)!.id:null};
 }
+// Reuse the same owner checks, order and cursors as the paginated list API.
+export async function dashboard(db:Firestore,actor:Actor){
+ const names=['vehicles','jobs','invoices','requests','notifications','privacyRequests',...(actor.admin?['users','audit']:[])];
+ const pages=await Promise.all(names.map(async name=>[name,await list(db,actor,name)] as const));
+ return Object.fromEntries(pages);
+}
+
 export async function mutate(db:Firestore,actor:Actor,action:string,body:Row){
  const now=stamp();
  const notice=db.collection('notifications').doc();

@@ -3,7 +3,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import {ZodError} from 'zod';
 import {configured,firebase,authenticate} from '../server/firebase.js';
 import {HttpError,id} from '../server/domain.js';
-import {list,mutate,checkout,rateLimit,paymentsReady,record} from '../server/service.js';
+import {dashboard,list,mutate,checkout,rateLimit,paymentsReady,record} from '../server/service.js';
 import {assertOwner} from '../server/domain.js';
 export async function readBody(req:IncomingMessage,max=65536){
  const parsed=(req as any).body;if(parsed!==undefined){if(Buffer.byteLength(JSON.stringify(parsed))>max)throw new HttpError(413,'Solicitud demasiado grande.');try{return typeof parsed==='string'?JSON.parse(parsed):parsed;}catch{throw new HttpError(400,'Solicitud inválida.');}}
@@ -21,6 +21,7 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){tr
  const actor=await authenticate(req.headers);const {db}=firebase();await rateLimit(db,actor.uid,'api',120);
  if(req.method==='GET'){
   if(action==='me'){const user=await db.collection('users').doc(actor.uid).get();return json(res,200,{...actor,profile:user.data()||null,push:await pushInfo(db,actor.uid)});}
+  if(action==='dashboard')return json(res,200,await dashboard(db,actor));
   if(action==='list')return json(res,200,await list(db,actor,url.searchParams.get('collection')||'',url.searchParams.get('cursor')||undefined));
   if(action==='photos'){const job=await record(db,'jobs',id.parse(url.searchParams.get('jobId')));assertOwner(actor,job.ownerId);const {listPhotos}=await import('../server/photos.js');return json(res,200,await listPhotos(db,job,actor.admin));}
   throw new HttpError(400,'Acción inválida.');
