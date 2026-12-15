@@ -1,3 +1,4 @@
+import {pushConfig,pushInfo,managePush,deliverNotice} from '../server/push.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {ZodError} from 'zod';
 import {configured,firebase,authenticate} from '../server/firebase.js';
@@ -15,16 +16,26 @@ export function failure(res:ServerResponse,e:unknown){if(e instanceof HttpError)
 export default async function handler(req:IncomingMessage,res:ServerResponse){try{
  const url=new URL(req.url||'','http://localhost');const action=url.searchParams.get('action')||'status';
  if(!['GET','POST'].includes(req.method||'')){res.setHeader('Allow','GET, POST');return json(res,405,{error:'Método no permitido.'});}
- if(action==='status'&&req.method==='GET')return json(res,200,{configured:configured(),payments:paymentsReady(),photos:!!process.env.IMAGEKIT_PRIVATE_KEY&&!!process.env.IMAGEKIT_URL_ENDPOINT,notifications:process.env.NOTIFICATIONS_ENABLED==='true'});
+ if(action==='status'&&req.method==='GET')return json(res,200,{configured:configured(),payments:paymentsReady(),photos:!!process.env.IMAGEKIT_PRIVATE_KEY&&!!process.env.IMAGEKIT_URL_ENDPOINT,notifications:!!pushConfig()});
  if(req.method==='POST'){sameOrigin(req);if(!req.headers['content-type']?.startsWith('application/json'))throw new HttpError(415,'Se requiere JSON.');}
  const actor=await authenticate(req.headers);const {db}=firebase();await rateLimit(db,actor.uid,'api',120);
  if(req.method==='GET'){
-  if(action==='me'){const user=await db.collection('users').doc(actor.uid).get();return json(res,200,{...actor,profile:user.data()||null});}
+  if(action==='me'){const user=await db.collection('users').doc(actor.uid).get();return json(res,200,{...actor,profile:user.data()||null,push:await pushInfo(db,actor.uid)});}
   if(action==='list')return json(res,200,await list(db,actor,url.searchParams.get('collection')||'',url.searchParams.get('cursor')||undefined));
   if(action==='photos'){const job=await record(db,'jobs',id.parse(url.searchParams.get('jobId')));assertOwner(actor,job.ownerId);const {listPhotos}=await import('../server/photos.js');return json(res,200,await listPhotos(db,job,actor.admin));}
   throw new HttpError(400,'Acción inválida.');
  }
  await rateLimit(db,actor.uid,'write',30);const body=await readBody(req);
  if(action==='checkout')return json(res,200,await checkout(db,actor,id.parse(body.id)));
- return json(res,200,await mutate(db,actor,action,body));
+ if(action==='push'){
+  if(body?.operation==='test')await rateLimit(db,actor.uid,'push-test',3);
+  return json(res,200,await managePush(db,actor.uid,body));
+ }
+ const result=await mutate(db,actor,action,body);
+ if('noticeId' in result&&result.noticeId){
+  const {noticeId,...response}=result;
+  await deliverNotice(db,noticeId).catch(()=>console.warn('Push deferred to scheduled delivery'));
+  return json(res,200,response);
+ }
+ return json(res,200,result);
 }catch(e){failure(res,e);}}

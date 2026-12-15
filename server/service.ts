@@ -20,22 +20,15 @@ export async function list(db:Firestore,actor:Actor,collection:string,cursor?:st
  if(!actor.admin||collection==='notifications')q=q.where('ownerId','==',actor.uid);
  const order=collection==='audit'?'createdAt':'updatedAt';q=q.orderBy(order,'desc').orderBy('__name__','desc');
  if(cursor){const ref=await db.collection(collection).doc(id.parse(cursor)).get();if(!ref.exists)throw new HttpError(400,'Página inválida.');if(!actor.admin||collection==='notifications')assertOwner({...actor,admin:false},ref.data()?.ownerId);q=q.startAfter(ref);}
- const page=await q.limit(51).get();const docs=page.docs.slice(0,50);return {items:docs.map(d=>({id:d.id,...d.data()})),nextCursor:page.docs.length>50?docs.at(-1)!.id:null};
+ const page=await q.limit(51).get();const docs=page.docs.slice(0,50);return {items:docs.map(d=>{const {deliveredTo,leaseUntil,...fields}=d.data();return {id:d.id,...fields};}),nextCursor:page.docs.length>50?docs.at(-1)!.id:null};
 }
 export async function mutate(db:Firestore,actor:Actor,action:string,body:Row){
  const now=stamp();
+ const notice=db.collection('notifications').doc();
  if(['customer-edit','archive','manual-payment','photo-edit','export-data'].includes(action))return operations(db,actor,action,body);
  if(action==='profile'){
   const {consent,plate,name}=registrationSchema.parse(body);const ref=db.collection('users').doc(actor.uid);
   await db.runTransaction(async tx=>{const old=await tx.get(ref);tx.set(ref,{ownerId:actor.uid,name:name||actor.name,email:actor.email,phone:actor.phone||'',registrationPlate:plate,plateVerification:'pending',updatedAt:now,...(!old.exists?{createdAt:now,consent,consentVersion:'portal-2026-09',notifications:false}: {})},{merge:true});});return {ok:true};
- }
- if(action==='preferences'){
-  const notifications=z.boolean().parse(body.notifications);await db.collection('users').doc(actor.uid).update({notifications,updatedAt:now});return {ok:true};
- }
- if(action==='device'){
-  const token=z.string().min(20).max(4096).parse(body.token);const deviceId=createHash('sha256').update(token).digest('hex');
-  const ref=db.collection('devices').doc(deviceId);
-  await db.runTransaction(async tx=>{const existing=await tx.get(ref);if(body.remove===true){if(existing.exists&&existing.data()?.ownerId===actor.uid)tx.delete(ref);return;}tx.set(ref,{ownerId:actor.uid,token,updatedAt:now});});return {ok:true};
  }
  if(action==='read-notification'){
   const ref=db.collection('notifications').doc(id.parse(body.id));await db.runTransaction(async tx=>{const old=await tx.get(ref);if(!old.exists)throw new HttpError(404,'Aviso no encontrado.');assertOwner({...actor,admin:false},old.data()?.ownerId);tx.update(ref,{read:true});});return {ok:true};
@@ -55,19 +48,19 @@ export async function mutate(db:Firestore,actor:Actor,action:string,body:Row){
   await db.runTransaction(async tx=>{
    const sourceRef=db.collection('users').doc(contactId),targetRef=db.collection('users').doc(accountId);
    const source=await tx.get(sourceRef),target=await tx.get(targetRef);
-   if(source.data()?.source!=='admin'||source.data()?.accountStatus!=='pending'||!target.exists||target.data()?.source==='admin'||target.data()?.consent!==true)throw new HttpError(409,'Selecciona un contacto pendiente y una cuenta registrada.');
+   if(source.data()?.archived||target.data()?.archived||source.data()?.source!=='admin'||source.data()?.accountStatus!=='pending'||!target.exists||target.data()?.source==='admin'||target.data()?.consent!==true)throw new HttpError(409,'Selecciona un contacto pendiente y una cuenta registrada.');
    const snapshots=await Promise.all(['vehicles','jobs','invoices','requests','notifications','photos'].map(c=>tx.get(db.collection(c).where('ownerId','==',contactId))));
    if(snapshots.reduce((n,s)=>n+s.size,0)>400)throw new HttpError(409,'Este historial requiere una migración asistida por su tamaño.');
-   for(const snapshot of snapshots)for(const doc of snapshot.docs)tx.update(doc.ref,{ownerId:accountId,updatedAt:now});
+   for(const snapshot of snapshots)for(const doc of snapshot.docs)tx.update(doc.ref,{ownerId:accountId,...(doc.ref.parent.id==='notifications'?{delivery:'in_app',leaseUntil:0}:{updatedAt:now})});
    tx.update(sourceRef,{accountStatus:'linked',linkedAccountId:accountId,updatedAt:now});
    tx.update(targetRef,{plateVerification:'verified',updatedAt:now});
    const log=audit(db,actor,'customer.link',contactId);tx.set(log.ref,{...log.data,accountId,confirmed});
-   tx.set(db.collection('notifications').doc(),{ownerId:accountId,title:'Tu historial ya está disponible',body:'El equipo vinculó tus vehículos y servicios a tu cuenta.',read:false,delivery:'pending',updatedAt:now});
-  });return {ok:true};
+   tx.set(notice,{ownerId:accountId,title:'Tu historial ya está disponible',body:'El equipo vinculó tus vehículos y servicios a tu cuenta.',read:false,delivery:'pending',updatedAt:now});
+  });return {noticeId:notice.id,ok:true};
  }
  if(action==='resolve-privacy'){
   const key=id.parse(body.id),reply=z.string().trim().min(3).max(1000).parse(body.reply);
-  await db.runTransaction(async tx=>{const ref=db.collection('privacyRequests').doc(key),old=await tx.get(ref);if(!old.exists||old.data()?.status!=='pendiente')throw new HttpError(409,'La solicitud ya no está pendiente.');tx.update(ref,{status:'atendida',reply,updatedAt:now});const log=audit(db,actor,'privacy.resolve',key);tx.set(log.ref,log.data);tx.set(db.collection('notifications').doc(),{ownerId:old.data()!.ownerId,title:'Respuesta sobre tus datos',body:reply,read:false,delivery:'pending',updatedAt:now});});return {ok:true};
+  await db.runTransaction(async tx=>{const ref=db.collection('privacyRequests').doc(key),old=await tx.get(ref);if(!old.exists||old.data()?.status!=='pendiente')throw new HttpError(409,'La solicitud ya no está pendiente.');tx.update(ref,{status:'atendida',reply,updatedAt:now});const log=audit(db,actor,'privacy.resolve',key);tx.set(log.ref,log.data);tx.set(notice,{ownerId:old.data()!.ownerId,title:'Respuesta sobre tus datos',body:reply,read:false,delivery:'pending',updatedAt:now});});return {noticeId:notice.id,ok:true};
  }
  if(action==='customer-vehicle'){
   const data=customerVehicleSchema.parse(body);
@@ -87,9 +80,14 @@ export async function mutate(db:Firestore,actor:Actor,action:string,body:Row){
   return {id:vehicleRef.id,customerId:customerRef.id};
  }
  if(action==='vehicle'){
-  const data=vehicleSchema.parse(body.data);const owner=await record(db,'users',data.ownerId);if(owner.archived)throw new HttpError(409,'Reactiva al cliente antes de registrar vehículos.');
+  const data=vehicleSchema.parse(body.data);const owner=await record(db,'users',data.ownerId);if(owner.archived||owner.accountStatus==='linked')throw new HttpError(409,'Reactiva al cliente antes de registrar vehículos.');
   const ref=db.collection('vehicles').doc(body.id?id.parse(body.id):randomUUID());
-  await db.runTransaction(async tx=>{const old=await tx.get(ref);const duplicates=await tx.get(db.collection('vehicles').where('plate','==',data.plate));if(duplicates.docs.some(d=>d.id!==ref.id))throw new HttpError(409,'Esta placa ya está registrada. Vincula su historial en Clientes.');if(old.exists&&(old.data()?.ownerId!==data.ownerId||old.data()?.updatedAt!==body.version))throw new HttpError(409,'El registro cambió o intentaste cambiar de propietario. Recarga antes de guardar.');const log=audit(db,actor,'vehicle.save',ref.id);tx.set(ref,{...old.data(),...data,createdAt:old.data()?.createdAt||now,updatedAt:now});tx.set(log.ref,log.data);});return {id:ref.id};
+  await db.runTransaction(async tx=>{const currentOwner=(await tx.get(db.collection('users').doc(data.ownerId))).data();if(!currentOwner||currentOwner.archived||currentOwner.accountStatus==='linked')throw new HttpError(409,'Actualiza los datos del cliente antes de continuar.');const old=await tx.get(ref);const duplicates=await tx.get(db.collection('vehicles').where('plate','==',data.plate));if(duplicates.docs.some(d=>d.id!==ref.id))throw new HttpError(409,'Esta placa ya está registrada. Vincula su historial en Clientes.');if(old.exists&&(old.data()?.ownerId!==data.ownerId||old.data()?.updatedAt!==body.version))throw new HttpError(409,'El registro cambió o intentaste cambiar de propietario. Recarga antes de guardar.');const log=audit(db,actor,'vehicle.save',ref.id);tx.set(ref,{...old.data(),...data,createdAt:old.data()?.createdAt||now,updatedAt:now});tx.set(log.ref,log.data);
+   if(!old.exists&&currentOwner.consent){
+    tx.set(notice,{ownerId:data.ownerId,title:'Tu vehículo ya está disponible',body:'Ahora puedes consultar tu vehículo en el portal.',read:false,delivery:'pending',updatedAt:now});
+    if(currentOwner.registrationPlate===data.plate)tx.update(db.collection('users').doc(data.ownerId),{plateVerification:'verified',updatedAt:now});
+   }
+  });return {id:ref.id,...(!body.id&&owner.consent?{noticeId:notice.id}:{})};
  }
  if(action==='job'){
   const data=jobSchema.parse(body.data);const vehicle=await record(db,'vehicles',data.vehicleId);if(vehicle.archived)throw new HttpError(409,'Reactiva el vehículo antes de registrar trabajos.');if(vehicle.ownerId!==data.ownerId)throw new HttpError(400,'El vehículo no pertenece a ese cliente.');
@@ -111,16 +109,16 @@ export async function mutate(db:Firestore,actor:Actor,action:string,body:Row){
    for(const lock of locks)tx.set(lock,{updatedAt:now});
    tx.set(ref,{...old.data(),...data,appointmentAt:slot,createdAt:old.data()?.createdAt||now,updatedAt:now});
    const log=audit(db,actor,'job.save',ref.id);tx.set(log.ref,log.data);
-   const n=db.collection('notifications').doc();tx.set(n,{ownerId:data.ownerId,title:'Actualización de tu vehículo',body:`${data.service}: ${data.status.replaceAll('_',' ')}. Consulta los detalles del trabajo.`,jobId:ref.id,read:false,delivery:'pending',updatedAt:now});
-  });return {id:ref.id};
+   tx.set(notice,{ownerId:data.ownerId,title:'Actualización de tu vehículo',body:`${data.service}: ${data.status.replaceAll('_',' ')}. Consulta los detalles del trabajo.`,jobId:ref.id,read:false,delivery:'pending',updatedAt:now});
+  });return {noticeId:notice.id,id:ref.id};
  }
  if(action==='invoice'){
   const data=invoiceSchema.parse(body.data);const job=await record(db,'jobs',data.jobId);if(job.ownerId!==data.ownerId)throw new HttpError(400,'El trabajo no pertenece a ese cliente.');
-  const ref=db.collection('invoices').doc();const log=audit(db,actor,'invoice.create',ref.id);await db.runTransaction(async tx=>{const current=await tx.get(db.collection('jobs').doc(data.jobId));if(current.data()?.ownerId!==data.ownerId)throw new HttpError(409,'El propietario cambió. Actualiza el portal antes de guardar.');tx.set(ref,{...data,currency:'COP',status:'pending',reference:`DE-${ref.id}`,createdAt:now,updatedAt:now});tx.set(log.ref,log.data);tx.set(db.collection('notifications').doc(),{ownerId:data.ownerId,title:'Nuevo cobro disponible',body:'El equipo registró un cobro. Consulta el importe y el vencimiento en Pagos.',read:false,delivery:'pending',updatedAt:now});});return {id:ref.id};
+  const ref=db.collection('invoices').doc();const log=audit(db,actor,'invoice.create',ref.id);await db.runTransaction(async tx=>{const current=await tx.get(db.collection('jobs').doc(data.jobId));if(current.data()?.ownerId!==data.ownerId)throw new HttpError(409,'El propietario cambió. Actualiza el portal antes de guardar.');tx.set(ref,{...data,currency:'COP',status:'pending',reference:`DE-${ref.id}`,createdAt:now,updatedAt:now});tx.set(log.ref,log.data);tx.set(notice,{ownerId:data.ownerId,title:'Nuevo cobro disponible',body:'El equipo registró un cobro. Consulta el importe y el vencimiento en Pagos.',read:false,delivery:'pending',updatedAt:now});});return {noticeId:notice.id,id:ref.id};
  }
  if(action==='resolve-request'){
   const key=id.parse(body.id);const reply=z.string().trim().min(1).max(1000).parse(body.reply);const status=z.enum(['atendida','rechazada']).parse(body.status);const ref=db.collection('requests').doc(key);
-  await db.runTransaction(async tx=>{const old=await tx.get(ref);if(!old.exists)throw new HttpError(404,'Solicitud no encontrada.');if(old.data()?.status!=='pendiente')throw new HttpError(409,'La solicitud ya fue atendida.');tx.update(ref,{reply,status,updatedAt:now});const n=db.collection('notifications').doc();tx.set(n,{ownerId:old.data()!.ownerId,title:'Respuesta a tu solicitud',body:reply,read:false,delivery:'pending',updatedAt:now});const log=audit(db,actor,'request.resolve',key);tx.set(log.ref,log.data);});return {ok:true};
+  await db.runTransaction(async tx=>{const old=await tx.get(ref);if(!old.exists)throw new HttpError(404,'Solicitud no encontrada.');if(old.data()?.status!=='pendiente')throw new HttpError(409,'La solicitud ya fue atendida.');tx.update(ref,{reply,status,updatedAt:now});tx.set(notice,{ownerId:old.data()!.ownerId,title:'Respuesta a tu solicitud',body:reply,read:false,delivery:'pending',updatedAt:now});const log=audit(db,actor,'request.resolve',key);tx.set(log.ref,log.data);});return {ok:true,noticeId:notice.id};
  }
  throw new HttpError(400,'Acción inválida.');
 }

@@ -1,18 +1,18 @@
 import {initializeApp,FirebaseApp} from 'firebase/app';
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,browserSessionPersistence,setPersistence,User,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,RecaptchaVerifier,signInWithPhoneNumber,ConfirmationResult,updateProfile} from 'firebase/auth';
+import {initializeAuth,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,browserSessionPersistence,User,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,RecaptchaVerifier,signInWithPhoneNumber,ConfirmationResult,updateProfile} from 'firebase/auth';
 import {initializeAppCheck,ReCaptchaEnterpriseProvider,getToken as appCheckToken,AppCheck} from 'firebase/app-check';
 const env=import.meta.env;
 export const config={apiKey:env.VITE_FIREBASE_API_KEY,authDomain:env.VITE_FIREBASE_AUTH_DOMAIN,projectId:env.VITE_FIREBASE_PROJECT_ID,appId:env.VITE_FIREBASE_APP_ID,messagingSenderId:env.VITE_FIREBASE_MESSAGING_SENDER_ID};
 export const ready=Object.values(config).every(Boolean);
-let app:FirebaseApp|undefined,auth:ReturnType<typeof getAuth>|undefined,check:AppCheck|undefined;
-export function setup(callback:(user:User|null)=>void){if(!ready){callback(null);return;}app=initializeApp(config);auth=getAuth(app);onAuthStateChanged(auth,callback);}
+let app:FirebaseApp|undefined,auth:ReturnType<typeof initializeAuth>|undefined,check:AppCheck|undefined;
+export function setup(callback:(user:User|null)=>void){if(!ready){callback(null);return;}app=initializeApp(config);auth=initializeAuth(app,{persistence:browserSessionPersistence,popupRedirectResolver:browserPopupRedirectResolver});onAuthStateChanged(auth,callback);}
 function ensureCheck(){if(!check&&app&&env.VITE_FIREBASE_APPCHECK_SITE_KEY)check=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(env.VITE_FIREBASE_APPCHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});return check;}
-export async function login(){if(!auth)throw new Error('El acceso está en preparación.');await setPersistence(auth,browserSessionPersistence);const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}
-let deviceToken='';
+export async function login(){if(!auth)throw new Error('El acceso está en preparación.');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}
+
 export const phoneEnabled=env.VITE_PHONE_AUTH_ENABLED==='true';
 export async function emailLogin(email:string,password:string,register=false,details?:{name:string;plate:string}){
  if(!auth)throw new Error('El acceso está en preparación.');
- await setPersistence(auth,browserSessionPersistence);
+
  if(register){if(!details||details.name.length<3||! /^[A-Z0-9-]{4,10}$/.test(details.plate))throw new Error('Revisa el nombre y la placa.');sessionStorage.setItem('portal-registration',JSON.stringify({email:email.trim().toLowerCase(),...details}));const result=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(result.user,{displayName:details.name});await sendEmailVerification(result.user,{url:location.origin+'/portal/'});}
  else await signInWithEmailAndPassword(auth,email,password);
 }
@@ -23,11 +23,16 @@ let verifier:RecaptchaVerifier|undefined,confirmation:ConfirmationResult|undefin
 export async function phoneCode(phone:string){
  if(!auth||!phoneEnabled)throw new Error('El acceso por SMS aún no está habilitado.');
  if(!/^\+[1-9]\d{7,14}$/.test(phone))throw new Error('Incluye el indicativo, por ejemplo +573001234567.');
- await setPersistence(auth,browserSessionPersistence);verifier?.clear();verifier=new RecaptchaVerifier(auth,'phone-recaptcha',{size:'normal'});
+ verifier?.clear();verifier=new RecaptchaVerifier(auth,'phone-recaptcha',{size:'normal'});
  confirmation=await signInWithPhoneNumber(auth,phone,verifier);
 }
 export async function confirmPhone(code:string){if(!confirmation)throw new Error('Solicita primero un código.');await confirmation.confirm(code);confirmation=undefined;verifier?.clear();verifier=undefined;}
-export async function logout(){if(deviceToken){try{await api('device',{token:deviceToken,remove:true});}catch{/* session still closes */}try{const {getMessaging,deleteToken}=await import('firebase/messaging');await deleteToken(getMessaging());}catch{}deviceToken='';}if(auth)await signOut(auth);}
+export async function logout(){
+ if(auth){
+  try{await disablePush();}catch{/* User can still sign out offline. */}
+  await signOut(auth);
+ }
+}
 export async function api(action:string,body?:unknown,params:Record<string,string>={},path='/api/portal'){
  const headers:Record<string,string>={};if(auth?.currentUser)headers.Authorization=`Bearer ${await auth.currentUser.getIdToken()}`;
  const protectedCheck=auth?.currentUser?ensureCheck():undefined;if(protectedCheck)headers['X-Firebase-AppCheck']=(await appCheckToken(protectedCheck)).token;
@@ -36,12 +41,54 @@ export async function api(action:string,body?:unknown,params:Record<string,strin
  const res=await fetch(url,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(40000)});
  const data=await res.json();if(!res.ok)throw new Error(data.error||'No se pudo completar la operación.');return data;
 }
-export async function notifications(){
- if(!env.VITE_FIREBASE_VAPID_KEY)throw new Error('Los avisos push aún están en preparación.');
- const {getMessaging,getToken,isSupported}=await import('firebase/messaging');if(!await isSupported())throw new Error('Este navegador no permite avisos. En iPhone, instala primero la app en la pantalla de inicio.');
- if(await Notification.requestPermission()!=='granted')throw new Error('No se concedió permiso. Puedes cambiarlo en los ajustes del navegador.');
- const registration=await navigator.serviceWorker.register('/portal/sw.js',{scope:'/portal/'});await navigator.serviceWorker.ready;
- deviceToken=await getToken(getMessaging(),{vapidKey:env.VITE_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});await api('device',{token:deviceToken});await api('preferences',{notifications:true});
+export type PushInfo={publicKey:string|null;devices:string[]};
+export const supportsPush=()=>window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function currentPush(){
+ if(!supportsPush())return null;
+ const registration=await navigator.serviceWorker.getRegistration('/portal/');
+ return await registration?.pushManager.getSubscription()||null;
+}
+async function deviceId(sub:PushSubscription){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));
+ return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+}
+export async function hasPush(info:PushInfo){
+ const sub=await currentPush();
+ return !!sub&&Notification.permission==='granted'&&info.devices.includes(await deviceId(sub));
+}
+export async function enablePush(info:PushInfo){
+ if(!supportsPush()||!info.publicKey)throw new Error('Este dispositivo no admite avisos en este momento.');
+ const granted=await Notification.requestPermission();
+ if(granted!=='granted')throw new Error('Para recibir avisos, permite las notificaciones en los ajustes de la app o de este sitio.');
+ const registration=await navigator.serviceWorker.getRegistration('/portal/');
+ if(!registration?.active)throw new Error('La app se está preparando. Vuelve a intentarlo en unos segundos.');
+ let sub=await currentPush();
+ if(sub&&!info.devices.includes(await deviceId(sub))){
+  await sub.unsubscribe();
+  sub=null;
+ }
+ const raw=atob(info.publicKey.replaceAll('-','+').replaceAll('_','/')+'=');
+ const applicationServerKey=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ sub??=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+ try{
+  await api('push',{operation:'subscribe',subscription:sub});
+  info.devices.push(await deviceId(sub));
+ }catch(e){await sub.unsubscribe().catch(()=>false);throw e;}
+}
+export async function disablePush(info?:PushInfo){
+ const sub=await currentPush();
+ if(!sub)return;
+ try{await api('push',{operation:'unsubscribe',subscription:sub});}
+ finally{
+  await sub.unsubscribe();
+  const id=await deviceId(sub);
+  if(info)info.devices=info.devices.filter(k=>k!==id);
+ }
+}
+export async function testPush(){
+ const subscription=await currentPush();
+ if(!subscription)throw new Error('Activa primero los avisos en este dispositivo.');
+ await api('push',{operation:'test',subscription});
 }
 export async function compressPhoto(file:File){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Selecciona una foto JPG, PNG o WebP. Si usas HEIC, expórtala como JPG.');

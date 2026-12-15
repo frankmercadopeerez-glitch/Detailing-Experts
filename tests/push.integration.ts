@@ -1,0 +1,51 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import webpush from 'web-push';
+import {Firestore} from '@google-cloud/firestore';
+import {managePush,deliverNotice,pushInfo} from '../server/push';
+import {createReminders} from '../api/reminders';
+import {mutate,list} from '../server/service';
+import {todayBogota} from '../server/domain';
+
+test('Registro, vinculación, avisos privados, recordatorios y baja del dispositivo',async()=>{
+ assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8087');
+ const db=new Firestore({projectId:'demo-detailing-experts'});
+ const client={uid:'owner1',admin:false,name:'Camila',email:'camila@example.test'};
+ const admin={...client,uid:'staff1',admin:true};
+ const sub={endpoint:'https://web.push.apple.com/only-an-example',keys:{p256dh:webpush.generateVAPIDKeys().publicKey,auth:randomBytes(16).toString('base64url')}};
+ process.env.NOTIFICATIONS_ENABLED='true';
+ process.env.WEB_PUSH_PRIVATE_KEY=webpush.generateVAPIDKeys().privateKey;
+ const sent:(string|null)[]=[];
+ const send=async(subscription:typeof sub,notice:string|null)=>{assert.equal(subscription.endpoint,sub.endpoint);sent.push(notice);return 201;};
+ const push=(operation:string,uid=client.uid)=>managePush(db,uid,{operation,subscription:sub},send);
+ try{
+  const contact=await mutate(db,admin,'customer-vehicle',{customer:{name:'Camila Rojas',phone:'+573009990102',email:'client@example.test'},vehicle:{plate:'DEMO12',brand:'Porsche',model:'Panamera',year:2023}});
+  await mutate(db,client,'profile',{consent:true,name:'Camila Rojas',plate:'DEMO12'});
+  assert.equal((await list(db,client,'vehicles')).items.length,0);
+  await push('subscribe');
+  await assert.rejects(()=>push('test','other'));
+  await assert.rejects(()=>push('subscribe','other'));
+  await push('unsubscribe','other');
+  assert.equal((await pushInfo(db,client.uid)).devices.length,1);
+  await push('test');
+  assert.deepEqual(sent,[null]);
+  const result=await mutate(db,admin,'link-customer',{contactId:contact.customerId,accountId:client.uid,confirmed:true});
+  assert.ok('noticeId' in result&&result.noticeId);
+  const key=result.noticeId;
+  assert.equal((await list(db,client,'vehicles')).items[0].plate,'DEMO12');
+  await Promise.all([deliverNotice(db,key,send),deliverNotice(db,key,send)]);
+  assert.deepEqual(sent,[null,key]);
+  const tomorrow=new Date(Date.now()+86400000);
+  await db.collection('jobs').doc('reminder-test').set({ownerId:client.uid,nextReview:todayBogota(tomorrow),appointmentAt:tomorrow.toISOString(),status:'programado'});
+  await createReminders(db);await createReminders(db);
+  const reminders=(await list(db,client,'notifications')).items.filter(n=>n.jobId==='reminder-test');
+  assert.equal(reminders.length,2);
+  assert.equal(await deliverNotice(db,reminders[0].id,async()=>410),0);
+  assert.deepEqual((await pushInfo(db,client.uid)).devices,[]);
+  await push('subscribe');
+  assert.equal(await deliverNotice(db,reminders[1].id,send),0);
+  await push('unsubscribe');
+  assert.equal((await pushInfo(db,client.uid)).devices.length,0);
+ }finally{await db.terminate();}
+});
