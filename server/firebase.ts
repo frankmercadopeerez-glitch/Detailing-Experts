@@ -24,5 +24,5 @@ export async function authenticate(headers:Record<string,any>){
    const check=headers['x-firebase-appcheck'];if(typeof check!=='string')throw new HttpError(403,'No se pudo verificar la aplicación.');
    try{await f.appCheck.verifyToken(check);}catch{throw new HttpError(403,'No se pudo verificar la aplicación.');}
  }
- return {uid:token.uid,admin:isAdministrator(token),email:token.email||'',phone:token.phone_number||'',name:token.name||'Cliente'};
+ return {uid:token.uid,googleVerified:provider==='google.com'&&token.email_verified===true,admin:isAdministrator(token),email:token.email||'',phone:token.phone_number||'',name:token.name||'Cliente'};
 }

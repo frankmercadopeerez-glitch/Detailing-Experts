@@ -1,3 +1,4 @@
+import {clientPreview,previewCollections,readPreviewNotice,requirePreview,savePreviewTest} from '../server/client-preview.js';
 import {pushConfig,pushInfo,managePush,deliverNotice} from '../server/push.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {ZodError} from 'zod';
@@ -20,7 +21,11 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){tr
  if(req.method==='POST'){sameOrigin(req);if(!req.headers['content-type']?.startsWith('application/json'))throw new HttpError(415,'Se requiere JSON.');}
  const actor=await authenticate(req.headers);const {db}=firebase();await rateLimit(db,actor.uid,'api',120);
  if(req.method==='GET'){
-  if(action==='me'){const user=await db.collection('users').doc(actor.uid).get();return json(res,200,{...actor,profile:user.data()||null,push:await pushInfo(db,actor.uid)});}
+  if(action==='me'){
+   const [user,push,preview]=await Promise.all([db.collection('users').doc(actor.uid).get(),pushInfo(db,actor.uid),clientPreview(db,actor)]);
+   return json(res,200,{...actor,profile:user.data()||null,push,hasPreview:!!preview});
+  }
+  if(action==='client-preview')return json(res,200,await previewCollections(db,actor));
   if(action==='dashboard')return json(res,200,await dashboard(db,actor));
   if(action==='list')return json(res,200,await list(db,actor,url.searchParams.get('collection')||'',url.searchParams.get('cursor')||undefined));
   if(action==='photos'){const job=await record(db,'jobs',id.parse(url.searchParams.get('jobId')));assertOwner(actor,job.ownerId);const {listPhotos}=await import('../server/photos.js');return json(res,200,await listPhotos(db,job,actor.admin));}
@@ -28,6 +33,14 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){tr
  }
  await rateLimit(db,actor.uid,'write',30);const body=await readBody(req);
  if(action==='checkout')return json(res,200,await checkout(db,actor,id.parse(body.id)));
+ if(action==='preview-read')return json(res,200,await readPreviewNotice(db,actor,body.id));
+ if(action==='preview-test'){
+  await requirePreview(db,actor);
+  await rateLimit(db,actor.uid,'push-test',3);
+  await managePush(db,actor.uid,{operation:'test',subscription:body.subscription},undefined,true);
+  const notice=await savePreviewTest(db,actor);
+  return json(res,200,{notice});
+ }
  if(action==='push'){
   if(body?.operation==='test')await rateLimit(db,actor.uid,'push-test',3);
   return json(res,200,await managePush(db,actor.uid,body));

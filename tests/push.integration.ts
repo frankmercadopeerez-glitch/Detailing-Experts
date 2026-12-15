@@ -1,3 +1,4 @@
+import {clientPreview,previewCollections,readPreviewNotice,savePreviewTest} from '../server/client-preview';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
@@ -30,6 +31,12 @@ test('Registro, vinculación, avisos privados, recordatorios y baja del disposit
   assert.equal((await pushInfo(db,client.uid)).devices.length,1);
   await push('test');
   assert.deepEqual(sent,[null]);
+  let deliveredPreview=false;
+  await managePush(db,client.uid,{operation:'test',subscription:sub},async(target,key,preview)=>{
+   deliveredPreview=target.endpoint===sub.endpoint&&key===null&&preview===true;
+   return 201;
+  },true);
+  assert.equal(deliveredPreview,true);
   const result=await mutate(db,admin,'link-customer',{contactId:contact.customerId,accountId:client.uid,confirmed:true});
   assert.ok('noticeId' in result&&result.noticeId);
   const key=result.noticeId;
@@ -50,5 +57,38 @@ test('Registro, vinculación, avisos privados, recordatorios y baja del disposit
   assert.equal(await deliverNotice(db,reminders[1].id,send),0);
   await push('unsubscribe');
   assert.equal((await pushInfo(db,client.uid)).devices.length,0);
+ }finally{await db.terminate();}
+});
+
+test('La vista personal de prueba exige el administrador de Google vinculado y no modifica el taller',async()=>{
+ assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8087');
+ const db=new Firestore({projectId:'demo-detailing-experts'});
+ const actor={uid:'previewOwner',admin:true,googleVerified:true,name:'Taller',email:'taller@example.test'};
+ const ownerId=actor.uid;
+ try{
+  await db.collection('clientPreviews').doc(ownerId).set({
+   enabled:true,version:1,ownerId,vehicles:[{ownerId,plate:'DEMO01'},{ownerId:'foreign',plate:'OTHER'}],
+   notifications:[{ownerId,id:'notice1',read:false}],jobs:[{ownerId,id:'job1'}]
+  });
+  for(const other of [{...actor,googleVerified:false},{...actor,admin:false},{...actor,uid:'otherAdmin'}]){
+   assert.equal(await clientPreview(db,other),null);
+   await assert.rejects(()=>previewCollections(db,other),{status:403});
+   await assert.rejects(()=>readPreviewNotice(db,other,'notice1'),{status:403});
+   await assert.rejects(()=>savePreviewTest(db,other),{status:403});
+  }
+  const records=await previewCollections(db,actor);
+  assert.deepEqual(records.vehicles,[{ownerId,plate:'DEMO01'}]);
+  assert.deepEqual(records.users,[]);assert.deepEqual(records.audit,[]);
+  await readPreviewNotice(db,actor,'notice1');
+  assert.equal((await previewCollections(db,actor)).notifications[0].read,true);
+  const notice=await savePreviewTest(db,actor);
+  assert.equal((await previewCollections(db,actor)).notifications[0].id,notice.id);
+  await readPreviewNotice(db,actor,notice.id);
+  assert.equal((await previewCollections(db,actor)).notifications[0].read,true);
+  assert.equal((await dashboard(db,actor)).vehicles.items.some(v=>v.plate==='DEMO01'),false);
+  assert.equal((await list(db,actor,'notifications')).items.length,0);
+  await assert.rejects(()=>list(db,actor,'clientPreviews'),{status:400});
+  await assert.rejects(()=>readPreviewNotice(db,actor,'other'),{status:404});
+  assert.equal(actor.admin,true);
  }finally{await db.terminate();}
 });

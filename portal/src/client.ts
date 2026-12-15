@@ -80,14 +80,15 @@ export async function disablePush(info?:PushInfo){
  if(!sub)return;
  try{await api('push',{operation:'unsubscribe',subscription:sub});}
  finally{
-  await sub.unsubscribe();
+  await sub.unsubscribe().catch(()=>false);
   const id=await deviceId(sub);
   if(info)info.devices=info.devices.filter(k=>k!==id);
  }
 }
-export async function testPush(){
+export async function testPush(preview=false){
  const subscription=await currentPush();
  if(!subscription)throw new Error('Activa primero los avisos en este dispositivo.');
+ if(preview)return (await api('preview-test',{subscription})).notice;
  await api('push',{operation:'test',subscription});
 }
 export async function compressPhoto(file:File){

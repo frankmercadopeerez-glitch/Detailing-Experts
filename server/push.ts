@@ -44,11 +44,11 @@ export async function pushInfo(db:Firestore,uid:string){
  if(!publicKey)return {publicKey:null,devices:[]};
  return {publicKey,devices:(await devices(db,uid).get()).docs.map(d=>d.id)};
 }
-type Send=(sub:Subscription,notice:string|null)=>Promise<number>;
-export const sendWebPush:Send=async (sub,notice)=>{
+type Send=(sub:Subscription,notice:string|null,previewTest?:boolean)=>Promise<number>;
+export const sendWebPush:Send=async (sub,notice,previewTest=false)=>{
  const vapidDetails=pushConfig();
  if(!vapidDetails)return 503;
- const payload=JSON.stringify(notice?{notificationId:notice}:{test:true});
+ const payload=JSON.stringify(notice?{notificationId:notice}:{test:true,previewTest});
  const req=webpush.generateRequestDetails(sub,payload,{TTL:notice?86400:120,urgency:'normal',vapidDetails});
  const result=await fetch(req.endpoint,{method:'POST',headers:req.headers as HeadersInit,
    body:new Uint8Array(req.body as Buffer),redirect:'error',signal:AbortSignal.timeout(6000)});
@@ -61,7 +61,7 @@ async function discard(db:Firestore,device:DocumentSnapshot){
   if(current.updateTime?.isEqual(device.updateTime!))tx.delete(device.ref);
  });
 }
-export async function managePush(db:Firestore,uid:string,body:unknown,send:Send=sendWebPush){
+export async function managePush(db:Firestore,uid:string,body:unknown,send:Send=sendWebPush,previewTest=false){
  const {operation,subscription}=z.object({operation:z.enum(['subscribe','unsubscribe','test']),subscription:subscriptionSchema}).strict().parse(body);
  const key=deviceId(subscription.endpoint);
  const ref=db.collection('pushDevices').doc(key);
@@ -81,7 +81,7 @@ export async function managePush(db:Firestore,uid:string,body:unknown,send:Send=
  }
  const device=await ref.get();
  if(device.data()?.ownerId!==uid)throw new HttpError(403,'Activa primero los avisos en este dispositivo.');
- const status=await send(subscriptionSchema.parse(device.data()!.subscription),null).catch(()=>503);
+ const status=await send(subscriptionSchema.parse(device.data()!.subscription),null,previewTest).catch(()=>503);
  if(status===404||status===410){await discard(db,device);throw new HttpError(410,'Este permiso venció. Activa los avisos de nuevo.');}
  if(status<200||status>=300)throw new HttpError(503,'No pudimos enviar la prueba. Inténtalo más tarde.');
  return {enabled:true};
