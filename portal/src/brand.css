@@ -17,7 +17,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .login-box>button[data-action=login]:disabled{color:#9eb2cc;border-style:dashed;box-shadow:none}
 .stats,.job-card,.vehicle-card,.invoice-list article,.request-card,.notice-list article,.panel,.table-wrap,dialog{background:var(--clr-bg-card);color:var(--clr-text-1);border-color:var(--line)}
 .job-card:hover{background:var(--clr-bg-card-hover);border-color:var(--clr-accent)}
-.review-card{background:linear-gradient(135deg,#002736,#071216);border-color:#00ccff40}.review-card .eyebrow,.calendar-mark{color:var(--clr-accent)}
+.review-card{background:linear-gradient(135deg,#002736,#071216);border-color:#00ccff40}.review-card .eyebrow{color:var(--clr-accent)}
 .notice,.demo-banner{background:#081e28;border-color:#00ccff30;color:#a8d8e8}
 .job-foot,.checklist li{border-color:var(--line)}
 .account-avatar{background:#062a36;border-color:#00ccff50;color:var(--clr-accent)}

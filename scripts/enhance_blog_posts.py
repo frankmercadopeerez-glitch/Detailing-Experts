@@ -62,9 +62,9 @@ def main():
         cat=d["cat"]
         # breadcrumb visible (3 niveles, coincide con el schema BreadcrumbList)
         bc=(f'<!--BC--><nav class="breadcrumb" aria-label="Ruta de navegación">'
-            f'<a href="../index.html">Inicio</a><span class="breadcrumb__sep">›</span>'
-            f'<a href="index.html">Blog</a><span class="breadcrumb__sep">›</span>'
-            f'<a href="{CAT_URL[cat]}">{esc(CAT_LABEL[cat])}</a><span class="breadcrumb__sep">›</span>'
+            f'<a href="../index.html">Inicio</a><span class="breadcrumb__sep" aria-hidden="true">/</span>'
+            f'<a href="index.html">Blog</a><span class="breadcrumb__sep" aria-hidden="true">/</span>'
+            f'<a href="{CAT_URL[cat]}">{esc(CAT_LABEL[cat])}</a><span class="breadcrumb__sep" aria-hidden="true">/</span>'
             f'<span aria-current="page">{esc(d["title"])}</span></nav><!--/BC-->')
         # relacionados: 3 de la misma categoria (sin el actual); rellenar si faltan
         rel=[s for s in bycat[cat] if s!=slug]
@@ -77,7 +77,7 @@ def main():
             cards+=(f'<a class="feature-item" style="text-decoration:none;display:block;" href="{r}.html">'
                     f'<span class="blog-card__cat" style="margin-bottom:.6rem;">{esc(CAT_LABEL[posts[r]["cat"]])}</span>'
                     f'<h3 class="feature-item__title" style="font-size:var(--text-lg);">{esc(posts[r]["title"])}</h3>'
-                    f'<span style="color:var(--clr-accent);font-weight:600;font-size:.9rem;">Leer artículo →</span></a>')
+                    f'<span style="color:var(--clr-accent);font-weight:600;font-size:.9rem;">Leer artículo</span></a>')
         relsec=(f'<!--REL--><section class="section section--alt"><div class="container">'
                 f'<div class="section-header centered"><span class="section-label">Sigue leyendo</span>'
                 f'<h2 class="section-title">Artículos relacionados</h2></div>'

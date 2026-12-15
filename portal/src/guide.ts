@@ -15,14 +15,13 @@ window.addEventListener('appinstalled',()=>{
  window.dispatchEvent(new Event('installstate'));
 });
 const icon=(path:string)=>`<svg width="20" height="20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" fill="none" aria-hidden="true">${path}</svg>`;
-export const guideIcon=icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>');
+export const guideIcon=icon('<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/>');
 export const carIcon=icon('<path d="M3 11l3-6h12l3 6m-18 0v7h18v-7Zm2 7v2m14-2v2M6 14h2m8 0h2"/>');
 export const bellIcon=icon('<path d="M6 9a6 6 0 1 1 12 0c0 4 1 6 2 8H4c1-2 2-4 2-8Zm4 11a2.5 2.5 0 0 0 4 0"/>');
-const share=icon('<path d="M7 9H4v12h16V9h-3M12 15V2m-4 4 4-4 4 4"/>');
 const device:Device=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/Android/i.test(navigator.userAgent)?'android':'desktop';
 const steps={
- ios:`En <b>Safari</b>, toca ${share} <b>Compartir</b> y luego <b>Agregar a Inicio</b>. Si aparece «Abrir como app web», actívalo. Toca <b>Agregar</b>.`,
- android:'En <b>Chrome</b>, abre el menú <b>⋮</b> y elige <b>Agregar a la pantalla principal</b> → <b>Instalar</b>.',
+ ios:`En <b>Safari</b>, toca <b>Compartir</b> y luego <b>Agregar a Inicio</b>. Si aparece «Abrir como app web», actívalo. Toca <b>Agregar</b>.`,
+ android:'En <b>Chrome</b>, abre el menú <b>⋮</b> y elige <b>Agregar a la pantalla principal</b>. Luego toca <b>Instalar</b>.',
  desktop:'En <b>Chrome o Edge</b>, pulsa el icono de instalación en la barra de direcciones y confirma con <b>Instalar</b>.'
 };
 export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<string,any>)=>void){
@@ -63,9 +62,9 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
    stepsHost.innerHTML=`<li>${bellIcon}<strong>${heading}</strong><p>${enabled?testTip:hint}</p></li>`;
   }
   actions.innerHTML='';
-  if(!local){if(demo)actions.innerHTML='<a href="/portal/" class="secondary">Ir a mi portal →</a>';return;}
+  if(!local){if(demo)actions.innerHTML='<a href="/portal/" class="secondary">Ir a mi portal</a>';return;}
   if(!isInstalled&&installPrompt)actions.innerHTML+=button('install',guideIcon+' Instalar app',!!info);
-  if(demo)actions.innerHTML+='<a href="/portal/" class="secondary">Ir a mi portal →</a>';
+  if(demo)actions.innerHTML+='<a href="/portal/" class="secondary">Ir a mi portal</a>';
   else if(!info)actions.innerHTML+=button('access','Ir al ingreso',!!installPrompt);
   else if(enabled)actions.innerHTML+=button('test',bellIcon+' Enviar notificación de prueba')+button('off','Desactivar avisos',true);
   else if(iosInstall)status.textContent='Abre el icono de Detailing desde Inicio para activar los avisos.';

@@ -111,7 +111,7 @@ def card_html(p, label):
               <span class="blog-card__cat">{esc(label)}</span>
               <h2 class="blog-card__title"><a href="{p['slug']}.html">{esc(p['title'])}</a></h2>
               <p class="blog-card__excerpt">{esc(excerpt)}</p>
-              <a href="{p['slug']}.html" class="blog-card__link">Leer artículo →</a>
+              <a href="{p['slug']}.html" class="blog-card__link">Leer artículo</a>
             </div>
           </article>'''
 
@@ -130,18 +130,18 @@ def pagination_html(view, page, total_pages):
     parts = []
     # prev
     if page > 1:
-        parts.append(f'<a class="blog-page-link" href="{url_for(view,page-1)}" rel="prev" aria-label="Anterior">‹</a>')
+        parts.append(f'<a class="blog-page-link" href="{url_for(view,page-1)}" rel="prev" aria-label="Anterior">Anterior</a>')
     else:
-        parts.append('<span class="blog-page-link is-disabled" aria-hidden="true">‹</span>')
+        parts.append('<span class="blog-page-link is-disabled" aria-hidden="true">Anterior</span>')
     for i in range(1, total_pages+1):
         if i == page:
             parts.append(f'<span class="blog-page-link active" aria-current="page">{i}</span>')
         else:
             parts.append(f'<a class="blog-page-link" href="{url_for(view,i)}">{i}</a>')
     if page < total_pages:
-        parts.append(f'<a class="blog-page-link" href="{url_for(view,page+1)}" rel="next" aria-label="Siguiente">›</a>')
+        parts.append(f'<a class="blog-page-link" href="{url_for(view,page+1)}" rel="next" aria-label="Siguiente">Siguiente</a>')
     else:
-        parts.append('<span class="blog-page-link is-disabled" aria-hidden="true">›</span>')
+        parts.append('<span class="blog-page-link is-disabled" aria-hidden="true">Siguiente</span>')
     return '<nav class="blog-pagination" aria-label="Paginación">\n      ' + "\n      ".join(parts) + '\n    </nav>'
 
 def render_page(view, page, total_pages, page_posts, label_for_cards):

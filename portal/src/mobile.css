@@ -2,8 +2,7 @@
 :root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);--dock-height:72px}
 html{scroll-padding-top:calc(74px + var(--safe-top));scroll-padding-bottom:calc(90px + var(--safe-bottom))}
 .app-shell .page-heading{align-items:center;margin-bottom:18px}.page-heading h1{line-height:1.1;margin:0;overflow-wrap:anywhere}
-.page-heading .refresh-button:before{content:none}.refresh-button{font-size:13px;gap:8px}.refresh-button svg{width:18px;height:18px}
-.refresh-button[aria-busy=true] svg{animation:refreshing 1s linear infinite}@keyframes refreshing{to{transform:rotate(360deg)}}
+.page-heading .refresh-button{font-size:13px;flex-shrink:0;min-height:44px}
 .sidebar nav a svg,.mobile-more svg,.more-grid a svg,.menu-options svg,.quick-actions svg{flex:none}
 .sidebar .unread,.more-grid .unread{border-radius:50%;background:#00cdfa;width:7px;height:7px;box-shadow:0 0 0 2px #08141d}
 .sidebar nav{scrollbar-width:thin}.sidebar nav a{font-weight:500}.sidebar nav a[aria-current]{font-weight:600}
@@ -69,8 +68,7 @@ html{scroll-padding-top:calc(74px + var(--safe-top));scroll-padding-bottom:calc(
  .app-shell .workspace .content{padding:14px 16px 0}
  .app-shell .page-heading,.app-shell .page-heading.welcome{margin-bottom:14px;gap:10px;align-items:center}
  .app-shell .page-heading h1{font-size:clamp(25px,7vw,30px);margin:0;line-height:1.08}
- .page-heading .refresh-button{width:44px;min-width:44px;min-height:44px;height:44px;padding:0;border:1px solid #253843;border-radius:12px}
- .refresh-button span{display:none}.refresh-button svg{width:19px;height:19px}
+ .page-heading .refresh-button{padding:8px 12px;font-size:12px;border:1px solid #253843;border-radius:12px}
  .app-shell .sidebar{display:block;position:fixed;z-index:40;inset:auto 0 0;margin:0;width:100%;height:auto;max-height:none;transform:none;
   border-radius:20px 20px 0 0;border:1px solid #7197ab48;border-bottom:none;padding:6px calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
   box-shadow:0 -8px 35px #0007,inset 0 1px 1px #d3f4ff1c;background:linear-gradient(160deg,#101e28dd,#03090ff2);
@@ -187,4 +185,3 @@ html{scroll-padding-top:calc(74px + var(--safe-top));scroll-padding-bottom:calc(
  .login-visual{padding-left:calc(20px + var(--safe-left))}
  dialog:not(.more-sheet){max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 24px)}
 }
-@media(prefers-reduced-motion:reduce){.app-shell .refresh-button[aria-busy=true] svg{animation:none}}

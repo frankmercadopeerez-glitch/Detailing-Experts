@@ -445,13 +445,13 @@ def write_page(p, meta, all_by_service):
         rel_cards += (f'<a class="feature-item" style="text-decoration:none;display:block;" href="{r["slug"]}.html">'
                       f'<h3 class="feature-item__title" style="font-size:var(--text-lg);">{esc(r["title"])}</h3>'
                       f'<p class="feature-item__desc">{esc(r["desc"][:90])}…</p>'
-                      f'<span style="color:var(--clr-accent);font-weight:600;font-size:.9rem;">Ver servicio →</span></a>')
+                      f'<span style="color:var(--clr-accent);font-weight:600;font-size:.9rem;">Ver servicio</span></a>')
     # always add hub + all services
     hub = meta["hub"]
     rel_cards += (f'<a class="feature-item" style="text-decoration:none;display:block;" href="{hub}">'
                   f'<h3 class="feature-item__title" style="font-size:var(--text-lg);">{esc(meta["name"])} en Cartagena</h3>'
                   f'<p class="feature-item__desc">Conoce nuestro servicio principal de {esc(meta["name"].lower())} con todos los detalles.</p>'
-                  f'<span style="color:var(--clr-accent);font-weight:600;font-size:.9rem;">Ver servicio →</span></a>')
+                  f'<span style="color:var(--clr-accent);font-weight:600;font-size:.9rem;">Ver servicio</span></a>')
 
     html_out = f'''<!doctype html>
 <html lang="es">

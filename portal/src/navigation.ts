@@ -10,10 +10,8 @@ const paths:Record<string,string>={
  actividad:'<path d="M2 12h4l4-8 4 16 4-8h4"/>',
  ajustes:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-4h6a5 5 0 0 1 5 4v2"/>',
  more:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
- refresh:'<path d="M20 10a8.3 8.3 0 1 0-1.5 7M20 4v6h-6"/>',
- exit:'<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>',
+ exit:'<path d="M12 2v10M6.4 5.6a9 9 0 1 0 11.2 0"/>',
  plus:'<path d="M12 4v16M4 12h16"/>',
- back:'<path d="m14 5-7 7 7 7"/>',
  close:'<path d="m6 6 12 12M6 18 18 6"/>'
 };
 export function glyph(key:string){
