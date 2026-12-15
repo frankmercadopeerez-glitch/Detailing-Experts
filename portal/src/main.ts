@@ -5,7 +5,7 @@ import './brand.css';
 import './usability.css';
 import './customer.css';
 import './mobile.css';
-import {glyph,pageTitle,sections,viewSwitch} from './navigation';
+import {glyph,pageTitle,sections,viewSwitch,noticeActionLabel} from './navigation';
 import {showGuide,guideIcon,carIcon,bellIcon,standalone} from './guide';
 import {api,setup,login,logout,ready,compressPhoto} from './client';
 const sample=new URLSearchParams(location.search).get('demo')==='1';
@@ -148,7 +148,7 @@ function maintenance(){
 function payments(){return `<div class="section-title"><p>${demo||preview?'Valores ficticios en pesos colombianos. No se realizarán cobros.':'Consulta tus cobros y los pagos confirmados.'}</p>${me?.admin?btn('new-invoice','+ Crear cobro','primary'):''}</div>${!demo&&!preview&&!me?.admin&&!serverStatus.payments&&data.invoices.some(i=>i.status==='pending')?'<div class="notice">Para pagar por transferencia o en efectivo, consulta al taller.</div>':''}<div class="invoice-list">${data.invoices.filter(matches).map(i=>`<article><div><span class="eyebrow">${esc(i.reference)}</span><h3>${esc(i.description)}</h3><p>${i.status==='paid'&&i.paidAt?'Pagado el '+date(i.paidAt):'Vence el '+date(i.dueDate)}</p>${pill(i.status)}</div><div class="invoice-amount"><strong>${money(i.amountCents)}</strong>${i.status==='pending'&&me?.admin?btn('manual-payment','Registrar pago recibido','secondary',`data-id="${esc(i.id)}"`):''}${i.status==='pending'?demo||preview?'<span class="small">Saldo de ejemplo</span>':serverStatus.payments?btn('pay','Pagar con Wompi ↗','primary',`data-id="${esc(i.id)}"`):'':`<span class="paid-label">✓ Pago registrado${i.paymentMethod==='cash'?' · Efectivo':i.paymentMethod==='transfer'?' · Transferencia':''}</span>`}</div></article>`).join('')||empty('Sin cobros pendientes','Los cobros emitidos por el equipo aparecerán aquí.')}</div>${more('invoices')}`;}
 function notices(){
  const support=demo?'Consulta cómo recibir avisos en tu cuenta.':preview?'Activa las notificaciones y envíate una prueba a este dispositivo.':'Recibe avisos de citas y cambios en tus trabajos.';
- return `<div class="section-title notice-heading"><p>${support}</p>${guideButton(demo?'Cómo recibir avisos':preview?'Probar notificaciones':'Configurar avisos','primary')}</div>
+ return `<div class="section-title notice-heading"><p>${support}</p>${guideButton(demo?'Cómo recibir avisos':noticeActionLabel(preview),'primary')}</div>
  <div class="notice-list">${data.notifications.map(n=>`<article class="${n.read?'read':''}"><span class="notice-dot"></span><div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><small>${date(n.updatedAt)}${n.updatedAt?.includes('T')?' · '+timeOf(n.updatedAt):''}</small>
  ${n.jobId?btn('job-detail','Ver trabajo →','text-button',`data-id="${esc(n.jobId)}"`):''}</div>${!n.read?btn('read','Marcar como leído','secondary',`data-id="${esc(n.id)}"`):'<span class="small">Leído</span>'}</article>`).join('')||empty('Todo al día','Aquí aparecerán las novedades de tus trabajos y revisiones.')}</div>${more('notifications')}`;
 }
@@ -172,7 +172,7 @@ function showNoticesGuide(){
   render();
  }:undefined);
 }
-const guideLabel=()=>sample?'Cómo recibir avisos':preview?'Probar notificaciones':standalone()?'Configurar avisos':'Instalar app y recibir avisos';
+const guideLabel=()=>sample?'Cómo recibir avisos':preview||standalone()?noticeActionLabel(preview):'Instalar app y recibir avisos';
 const searchHint=()=>({clientes:'Nombre o placa',vehiculos:'Modelo o placa',trabajos:'Servicio o placa',pagos:'Concepto o referencia',solicitudes:'Motivo o placa'} as Record<string,string>)[page];
 function menuLink(key:string,label:string,short:string,icon:string,main:boolean){
  const unread=key==='avisos'?data.notifications.filter(n=>!n.read).length:key==='solicitudes'?data.requests.filter(n=>n.status==='pendiente').length:0;

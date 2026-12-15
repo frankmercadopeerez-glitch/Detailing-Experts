@@ -27,6 +27,8 @@ html{scroll-padding-top:calc(74px + var(--safe-top));scroll-padding-bottom:calc(
 .installed-guide .guide-tabs{display:none}.installed-guide .guide-steps li{padding-left:34px}
 .installed-guide .guide-steps li:before{content:none}.installed-guide .guide-steps svg{position:absolute;left:0;top:0;color:var(--clr-accent)}
 .app-guide .guide-result{overflow-wrap:anywhere}
+.app-guide .guide-actions{grid-template-columns:minmax(0,1fr)}
+.app-guide .guide-actions>*{white-space:normal;line-height:1.3;text-wrap:balance;min-width:0;min-height:46px}
 .dialog-heading h2{min-width:0}.icon-button{min-width:44px;min-height:44px}
 #toast:not(:empty){bottom:calc(20px + var(--safe-bottom));pointer-events:none}
 @media(min-width:761px){

@@ -1,4 +1,5 @@
 import {enablePush,disablePush,testPush,hasPush,supportsPush,type PushInfo} from './client';
+import {noticeActionLabel} from './navigation';
 
 type Device='ios'|'android'|'desktop';
 type Prompt=Event&{prompt:()=>Promise<void>;userChoice:Promise<{outcome:string}>};
@@ -28,6 +29,11 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
  if(document.querySelector('.app-guide[open]'))return;
  const dialog=document.createElement('dialog');
  const compact=!!info&&standalone();
+ const preview=!!onTest;
+ const connectedTip=preview?'Al abrir Detailing, elige <b>Cliente</b> para ver tu vehículo de prueba.':'Activa los avisos solo en tus dispositivos personales.';
+ const signInTip=preview?'Toca <b>Continuar con Google</b>, usa tu misma cuenta y elige <b>Cliente</b>.':'Abre Detailing, toca <b>Continuar con Google</b> y confirma tu nombre y placa la primera vez. El taller verificará tu vehículo.';
+ const enableTip=`En <b>Avisos</b>, toca <b>${noticeActionLabel(preview)}</b>. Elige <b>Activar notificaciones</b> y luego <b>Permitir</b>.`;
+ const testTip='Toca <b>Enviar notificación de prueba</b> y revisa el centro de notificaciones de este dispositivo.';
  dialog.className=compact?'app-guide installed-guide':'app-guide';
  dialog.setAttribute('aria-labelledby','guide-title');
  dialog.innerHTML=`<div class="dialog-heading"><div><span class="eyebrow">DETAILING EXPERTS</span><h2 id="guide-title">${compact?'Avisos en este dispositivo':'Tu carro en el celular'}</h2></div><button type="button" class="icon-button" aria-label="Cerrar guía">✕</button></div>
@@ -49,10 +55,12 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
   const blocked=supportsPush()&&Notification.permission==='denied';
   tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.platform===active)));
   stepsHost.innerHTML=`<li><strong>${isInstalled?'App instalada':'Instala el portal'}</strong><p>${isInstalled?'Ya puedes abrir Detailing desde el icono de la app.':steps[active]}</p></li>
-  <li><strong>${info&&local?'Tu cuenta está conectada':'Entra desde la app'}</strong><p>${info&&local?'Activa los avisos solo en tus dispositivos personales.':'Abre Detailing, toca <b>Continuar con Google</b> y confirma tu nombre y placa la primera vez. El taller verificará tu vehículo.'}</p></li>
-  <li><strong>${local&&enabled?'Avisos activados':'Activa los avisos'}</strong><p>${local&&enabled?'Recibirás actualizaciones de trabajos, citas y revisiones. Puedes enviar una prueba ahora.':'Abre <b>Avisos → Configurar avisos</b>, toca <b>Activar notificaciones</b> y elige <b>Permitir</b>.'}${active==='ios'?' En iPhone y iPad, usa la app instalada con iOS o iPadOS 16.4 o posterior.':''}</p></li>`;
+  <li><strong>${info&&local?'Tu cuenta está conectada':'Entra desde la app'}</strong><p>${info&&local?connectedTip:signInTip}</p></li>
+  <li><strong>${local&&enabled?'Avisos activados':'Activa los avisos'}</strong><p>${local&&enabled?testTip:enableTip}${active==='ios'?' En iPhone y iPad, usa la app instalada con iOS o iPadOS 16.4 o posterior.':''}</p></li>`;
   if(compact){
-   stepsHost.innerHTML=`<li>${bellIcon}<strong>${enabled?'Notificaciones activadas':'Recibe avisos del taller'}</strong><p>${enabled?'Envía una prueba y revisa el centro de notificaciones.':'Activa las notificaciones y elige Permitir para recibir novedades de tus trabajos y citas.'}</p></li>`;
+   const heading=enabled?'Notificaciones activadas':preview?'Prueba en este dispositivo':'Recibe avisos del taller';
+   const hint=preview?'Toca <b>Activar notificaciones</b> y elige <b>Permitir</b>. Podrás enviar una prueba solo a este dispositivo.':'Activa las notificaciones y elige <b>Permitir</b> para recibir novedades de tus trabajos y citas.';
+   stepsHost.innerHTML=`<li>${bellIcon}<strong>${heading}</strong><p>${enabled?testTip:hint}</p></li>`;
   }
   actions.innerHTML='';
   if(!local){if(demo)actions.innerHTML='<a href="/portal/" class="secondary">Ir a mi portal →</a>';return;}

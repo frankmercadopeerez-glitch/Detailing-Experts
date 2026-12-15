@@ -21,6 +21,7 @@ export function glyph(key:string){
 }
 const pages:Record<string,string>={resumen:'Resumen',vehiculos:'Vehículos',trabajos:'Trabajos',mantenimientos:'Mantenimientos',pagos:'Pagos',avisos:'Avisos',clientes:'Clientes',solicitudes:'Solicitudes',actividad:'Actividad',ajustes:'Mi cuenta'};
 const privatePages=new Set(['clientes','solicitudes','actividad']);
+export const noticeActionLabel=(preview:boolean)=>preview?'Probar notificaciones':'Configurar avisos';
 export function pageTitle(key:string,admin:boolean){
  if(!Object.hasOwn(pages,key)||(!admin&&privatePages.has(key)))return '';
  if(key==='mantenimientos'&&admin)return 'Agenda del taller';
