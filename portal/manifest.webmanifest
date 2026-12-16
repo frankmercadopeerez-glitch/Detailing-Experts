@@ -1,28 +1,28 @@
 {
   "id": "/portal/",
-  "name": "Detailing Experts · Mi vehículo",
-  "short_name": "Detailing",
+  "name": "Experts",
+  "short_name": "Experts",
   "start_url": "/portal/",
   "scope": "/portal/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#050a0e",
+  "theme_color": "#050a0e",
   "lang": "es-CO",
   "icons": [
     {
-      "src": "/images/app-192.png",
+      "src": "/portal/icons/experts-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/app-512.png",
+      "src": "/portal/icons/experts-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/app-maskable.png",
+      "src": "/portal/icons/experts-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -31,15 +31,40 @@
   "shortcuts": [
     {
       "name": "Avisos del taller",
-      "url": "/portal/#avisos"
+      "url": "/portal/#avisos",
+      "icons": [
+        {
+          "src": "/portal/icons/experts-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     },
     {
       "name": "Mis mantenimientos",
-      "url": "/portal/#mantenimientos"
+      "url": "/portal/#mantenimientos",
+      "icons": [
+        {
+          "src": "/portal/icons/experts-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     },
     {
       "name": "Mis pagos",
-      "url": "/portal/#pagos"
+      "url": "/portal/#pagos",
+      "icons": [
+        {
+          "src": "/portal/icons/experts-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     }
-  ]
+  ],
+  "description": "Consulta tus vehículos, fotos, servicios y próximas citas."
 }

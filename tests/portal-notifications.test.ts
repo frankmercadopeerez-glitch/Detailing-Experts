@@ -8,7 +8,7 @@ const script=readFileSync(new URL('../portal/sw.js',import.meta.url),'utf8');
 const origin='https://portal.example.test';
 function worker(windows:object[]=[]){
  const events:Record<string,(event:any)=>void>={};
- const notices:{title:string;body:string;data:unknown}[]=[];
+ const notices:{title:string;body:string;data:unknown;icon:string;badge:string}[]=[];
  const opened:string[]=[];
  const self={
   location:{origin},
@@ -29,6 +29,9 @@ test('Una prueba abre Avisos de cliente y mantiene privados los datos del carro'
  const {notices,opened,fire}=worker();
  await fire('push',{data:{json:()=>({test:true,previewTest:true,body:'DEMO01'})}});
  assert.equal(notices.length,1);
+ assert.equal(notices[0].title,'Experts');
+ assert.equal(notices[0].icon,'/portal/icons/experts-192.png');
+ assert.equal(notices[0].badge,'/portal/icons/experts-badge-96.png');
  assert.ok(!JSON.stringify(notices).includes('DEMO01'));
  await fire('notificationclick',{notification:{...notices[0],close(){}}});
  assert.deepEqual(opened,[origin+'/portal/?vista=cliente#avisos']);

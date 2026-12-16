@@ -1,4 +1,5 @@
 import {enablePush,disablePush,testPush,hasPush,supportsPush,type PushInfo} from './client';
+import {expertsMark} from './branding';
 import {noticeActionLabel} from './navigation';
 
 type Device='ios'|'android'|'desktop';
@@ -29,13 +30,13 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
  const dialog=document.createElement('dialog');
  const compact=!!info&&standalone();
  const preview=!!onTest;
- const connectedTip=preview?'Al abrir Detailing, elige <b>Cliente</b> para ver tu vehículo de prueba.':'Activa los avisos solo en tus dispositivos personales.';
- const signInTip=preview?'Toca <b>Continuar con Google</b>, usa tu misma cuenta y elige <b>Cliente</b>.':'Abre Detailing, toca <b>Continuar con Google</b> y confirma tu nombre y placa la primera vez. El taller verificará tu vehículo.';
+ const connectedTip=preview?'Al abrir Experts, elige <b>Cliente</b> para ver tu vehículo de prueba.':'Activa los avisos solo en tus dispositivos personales.';
+ const signInTip=preview?'Toca <b>Continuar con Google</b>, usa tu misma cuenta y elige <b>Cliente</b>.':'Abre Experts, toca <b>Continuar con Google</b> y confirma tu nombre y placa la primera vez. El taller verificará tu vehículo.';
  const enableTip=`En <b>Avisos</b>, toca <b>${noticeActionLabel(preview)}</b>. Elige <b>Activar notificaciones</b> y luego <b>Permitir</b>.`;
  const testTip='Toca <b>Enviar notificación de prueba</b> y revisa el centro de notificaciones de este dispositivo.';
  dialog.className=compact?'app-guide installed-guide':'app-guide';
  dialog.setAttribute('aria-labelledby','guide-title');
- dialog.innerHTML=`<div class="dialog-heading"><div><span class="eyebrow">DETAILING EXPERTS</span><h2 id="guide-title">${compact?'Avisos en este dispositivo':'Tu carro en el celular'}</h2></div><button type="button" class="icon-button" aria-label="Cerrar guía">✕</button></div>
+ dialog.innerHTML=`<div class="dialog-heading"><div><span class="guide-brand">${expertsMark}Experts</span><h2 id="guide-title">${compact?'Avisos en este dispositivo':'Tu carro en el celular'}</h2></div><button type="button" class="icon-button" aria-label="Cerrar guía">✕</button></div>
  <div class="guide-tabs" role="group" aria-label="Elige tu dispositivo"><button data-platform="ios">iPhone / iPad</button><button data-platform="android">Android</button><button data-platform="desktop">Computador</button></div>
  <ol class="guide-steps"></ol><div class="guide-actions"></div><p class="guide-result" role="status"></p>
  <p class="guide-tip">Los avisos son opcionales. Puedes cambiarlos en <b>Mi cuenta</b>. Al cerrar sesión se desactivan en este dispositivo.</p>`;
@@ -53,7 +54,7 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
   const iosInstall=device==='ios'&&!standalone();
   const blocked=supportsPush()&&Notification.permission==='denied';
   tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.platform===active)));
-  stepsHost.innerHTML=`<li><strong>${isInstalled?'App instalada':'Instala el portal'}</strong><p>${isInstalled?'Ya puedes abrir Detailing desde el icono de la app.':steps[active]}</p></li>
+  stepsHost.innerHTML=`<li><strong>${isInstalled?'App instalada':'Instala el portal'}</strong><p>${isInstalled?'Ya puedes abrir Experts desde el icono de la app.':steps[active]}</p></li>
   <li><strong>${info&&local?'Tu cuenta está conectada':'Entra desde la app'}</strong><p>${info&&local?connectedTip:signInTip}</p></li>
   <li><strong>${local&&enabled?'Avisos activados':'Activa los avisos'}</strong><p>${local&&enabled?testTip:enableTip}${active==='ios'?' En iPhone y iPad, usa la app instalada con iOS o iPadOS 16.4 o posterior.':''}</p></li>`;
   if(compact){
@@ -67,7 +68,7 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
   if(demo)actions.innerHTML+='<a href="/portal/" class="secondary">Ir a mi portal</a>';
   else if(!info)actions.innerHTML+=button('access','Ir al ingreso',!!installPrompt);
   else if(enabled)actions.innerHTML+=button('test',bellIcon+' Enviar notificación de prueba')+button('off','Desactivar avisos',true);
-  else if(iosInstall)status.textContent='Abre el icono de Detailing desde Inicio para activar los avisos.';
+  else if(iosInstall)status.textContent='Abre el icono de Experts desde Inicio para activar los avisos.';
   else if(!supportsPush())status.textContent='Este navegador no admite notificaciones. Puedes leerlas en Avisos.';
   else if(blocked)status.textContent='Los avisos están bloqueados. Permítelos en los ajustes de la app o del navegador y vuelve aquí.';
   else if(!info.publicKey)status.textContent='No se pudieron activar los avisos. Puedes leerlos en el portal.';
@@ -104,7 +105,7 @@ export function showGuide(info?:PushInfo,demo=false,onTest?:(notice:Record<strin
    if(action==='test'&&info){
     const notice=await testPush(!!onTest);
     if(notice&&dialog.open)onTest?.(notice);
-    status.textContent='Prueba enviada. Busca el aviso de Detailing Experts en este dispositivo.';
+    status.textContent='Prueba enviada. Busca el aviso de Experts en este dispositivo.';
    }
    if(action==='off'&&info){await disablePush(info);status.textContent='Avisos desactivados en este dispositivo.';}
   }catch(err){

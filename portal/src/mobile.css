@@ -165,7 +165,7 @@ html{scroll-padding-top:calc(74px + var(--safe-top));scroll-padding-bottom:calc(
  .app-shell .sidebar nav .nav-main,.app-shell .sidebar nav .mobile-more{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;position:relative;line-height:1.2}
  .app-shell .sidebar nav .mobile-more{background:none;padding:0;border:0}
  .app-shell .sidebar nav .nav-short{display:inline}
- .app-shell .topbar .portal-brand{display:flex;font-size:16px}.app-shell .topbar .portal-brand img{width:36px;height:36px}
+ .app-shell .topbar .portal-brand{display:flex;font-size:16px}.app-shell .topbar .portal-brand img{width:30px;height:30px}
  .app-shell .topbar .top-guide{margin-left:auto;padding:4px}
  .app-shell .job-status-select{display:flex}.app-shell .stats article+article{border-left:0}
  .app-shell .workspace .content{padding-top:8px}

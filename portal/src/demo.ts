@@ -6,7 +6,7 @@ export function demoData(admin=false){
  const current=now.toISOString(),previous=day(-85)+'T16:00:00.000Z';
  const owner={name:'Camila Rojas',email:'camila@ejemplo.test',registrationPlate:'DEMO01',plateVerification:'verified',consent:true};
  return {
-  me:{uid:ownerId,name:admin?'Equipo Detailing':owner.name,email:owner.email,admin,profile:owner},
+  me:{uid:ownerId,name:admin?'Equipo Experts':owner.name,email:owner.email,admin,profile:owner},
   users:[{id:ownerId,...owner}],
   vehicles:[{id:vehicleId,ownerId,brand:'Porsche',model:'Panamera Turbo',plate:'DEMO01',year:2023,color:'Negro',updatedAt:current}],
   jobs:[
